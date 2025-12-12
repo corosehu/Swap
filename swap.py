@@ -707,7 +707,7 @@ def run_main_swap(chat_id):
 
         # Retry loop for claiming the username
         success = False
-        max_retries = 10
+        max_retries = 6
         for attempt in range(max_retries):
             success = change_username_account2(chat_id, session_data[chat_id]["main"], csrf_token, target_username)
             if success:
@@ -719,11 +719,12 @@ def run_main_swap(chat_id):
                 break
 
             if attempt < max_retries - 1:
-                time.sleep(1) # Wait 1s before retry
+                wait_time = 2 ** attempt
                 bot.edit_message_text(
-                    f"<b> - Retry {attempt + 1}/{max_retries} for {target_username}...</b>",
+                    f"<b> - Retry {attempt + 1}/{max_retries} for {target_username}... (waiting {wait_time}s)</b>",
                     chat_id, message_id, parse_mode='HTML'
                 )
+                time.sleep(wait_time)
 
         if success:
             bot.edit_message_text(
