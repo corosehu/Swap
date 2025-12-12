@@ -704,8 +704,27 @@ def run_main_swap(chat_id):
         for i in range(4):  # Animate for ~2 seconds
             bot.edit_message_text(animation_frames[i], chat_id, message_id, parse_mode='HTML')
             time.sleep(0.5)
-        time.sleep(2)  # Existing delay
-        success = change_username_account2(chat_id, session_data[chat_id]["main"], csrf_token, target_username)
+
+        # Retry loop for claiming the username
+        success = False
+        max_retries = 10
+        for attempt in range(max_retries):
+            success = change_username_account2(chat_id, session_data[chat_id]["main"], csrf_token, target_username)
+            if success:
+                break
+
+            # If we hit a rate limit (429) inside change_username_account2, it sets a cooldown.
+            # We should check if we are on cooldown and abort if so.
+            if not check_cooldown(chat_id):
+                break
+
+            if attempt < max_retries - 1:
+                time.sleep(1) # Wait 1s before retry
+                bot.edit_message_text(
+                    f"<b> - Retry {attempt + 1}/{max_retries} for {target_username}...</b>",
+                    chat_id, message_id, parse_mode='HTML'
+                )
+
         if success:
             bot.edit_message_text(
                 f"<b> - Main Swap\n - {target_username}\n - Success!</b>", chat_id, message_id, parse_mode='HTML'
@@ -1153,7 +1172,8 @@ def auto_claim_worker(chat_id, session_id, username, stop_event):
 # Start the bot
 while True:
     try:
-        bot.polling(none_stop=True, interval=0, timeout=20)
+        # Increased timeout to reduce ReadTimeout errors
+        bot.polling(none_stop=True, interval=0, timeout=60)
     except Exception as e:
         print(f"Polling error: {e}")
         time.sleep(5)
